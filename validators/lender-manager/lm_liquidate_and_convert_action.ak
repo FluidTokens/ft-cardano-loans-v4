@@ -10,6 +10,7 @@ use cardano/transaction.{
   InlineDatum, Input, Output, OutputReference, Transaction, Withdraw,
 }
 use fluidtokens/constants
+use fluidtokens/finance
 use fluidtokens/types/asset_manager.{AssetManagerDatumWithToken} as r
 use fluidtokens/types/general.{Asset, CollateralAsset, Liquidation}
 use fluidtokens/types/lender_manager.{
@@ -173,8 +174,6 @@ validator actionValidator(
             lenderStakeCredential,
             ..
           } = inputLenderBondDatum
-          // Ensure liquidationFeePerMille is non-negative
-          expect liquidationFeePerMille >= 0
           let collateralPolicyId = collateral.policyId
           expect Some(collateralAssetName) = collateral.maybeAssetName
           let loanCollateralAmount =
@@ -212,13 +211,15 @@ validator actionValidator(
               asset_b.asset_name,
             )
 
-          let liquidationFee =
-            loanCollateralAmount * liquidationFeePerMille / 1000
           expect Liquidation { equityInPrincipalCurrency, .. } =
             loanInputAction.liquidationMode
           expect equityInPrincipalCurrency == False
           let swappableCollateralAmount =
-            loanCollateralAmount - loanInputAction.equity - liquidationFee
+            finance.get_liquidation_proceeds(
+              loanCollateralAmount,
+              loanInputAction.equity,
+              liquidationFeePerMille,
+            )
 
           let ownerAsset =
             Asset {

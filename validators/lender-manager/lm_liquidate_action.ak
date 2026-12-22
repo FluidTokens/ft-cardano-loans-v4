@@ -7,6 +7,7 @@ use cardano/transaction.{
   InlineDatum, Input, Output, OutputReference, Transaction, Withdraw,
 }
 use fluidtokens/constants
+use fluidtokens/finance
 use fluidtokens/types/asset_manager.{AssetManagerDatumWithToken} as r
 use fluidtokens/types/general.{Asset, CollateralAsset, Liquidation}
 use fluidtokens/types/lender_manager.{
@@ -119,13 +120,15 @@ validator actionValidator(
           //A single NFT as collateral is not allowed
           expect loanCollateralAmount > 1
 
-          let liquidationFee =
-            loanCollateralAmount * liquidationFeePerMille / 1000
           expect Liquidation { equityInPrincipalCurrency, .. } =
             loanInputAction.liquidationMode
           expect equityInPrincipalCurrency == False
           let loanCollateralThatLenderShouldReceive =
-            loanCollateralAmount - loanInputAction.equity - liquidationFee
+            finance.get_liquidation_proceeds(
+              loanCollateralAmount,
+              loanInputAction.equity,
+              liquidationFeePerMille,
+            )
 
           let lenderBondAssetName =
             safe_list_at(redeemer.lenderBondAssetNames, index)

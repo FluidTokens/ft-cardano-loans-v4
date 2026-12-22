@@ -158,8 +158,6 @@ validator actionValidator(
             liquidationFeePerMille,
             ..
           } = inputLenderBondDatum
-          // Ensure liquidationFeePerMille is non-negative
-          expect liquidationFeePerMille >= 0
           expect Some(loanRedeemer) =
             pairs.get_first(
               self.redeemers,
@@ -207,16 +205,23 @@ validator actionValidator(
           expect Liquidation { equityInPrincipalCurrency, .. } =
             loanInputAction.liquidationMode
           expect equityInPrincipalCurrency == False
-          let liquidationFee =
-            loanCollateralAmount * liquidationFeePerMille / 1000
           let loanCollateralToSend =
-            loanCollateralAmount - loanInputAction.equity - liquidationFee
+            finance.get_liquidation_proceeds(
+              loanCollateralAmount,
+              loanInputAction.equity,
+              liquidationFeePerMille,
+            )
           let convertedLoanCollateralToPrincipalAmount =
             finance.convertFromAToBWithOracles(
               collateralOraclePriceFeed,
               principalOraclePriceFeed,
               rational.from_int(loanCollateralToSend),
             )
+          //Contributions of different lenders are summed per pool, so none of them can be
+          //negative or it would cancel out the proceeds of the others.
+          //It must be checked after the conversion: the oracles come from the loan datum,
+          //so a malicious loan can use its own oracle to report a negative price
+          expect convertedLoanCollateralToPrincipalAmount >= 0
 
           let lenderBondAssetName =
             safe_list_at(redeemer.lenderBondAssetNames, index)

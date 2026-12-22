@@ -133,8 +133,6 @@ validator actionValidator(
             liquidationFeePerMille,
             ..
           } = inputLenderBondDatum
-          // Ensure liquidationFeePerMille is non-negative
-          expect liquidationFeePerMille >= 0
           let collateralPolicyId = collateral.policyId
           expect Some(collateralAssetName) = collateral.maybeAssetName
           let collateralOracleToken = collateral.oracleTokenAsset
@@ -168,13 +166,15 @@ validator actionValidator(
               collateralPolicyId,
               collateralAssetName,
             )
-          let liquidationFee =
-            loanCollateralAmount * liquidationFeePerMille / 1000
           expect Liquidation { equityInPrincipalCurrency, .. } =
             loanInputAction.liquidationMode
           expect equityInPrincipalCurrency == False
           let loanCollateralThatLenderShouldReceive =
-            loanCollateralAmount - loanInputAction.equity - liquidationFee
+            finance.get_liquidation_proceeds(
+              loanCollateralAmount,
+              loanInputAction.equity,
+              liquidationFeePerMille,
+            )
           let convertedLoanCollateralToPrincipalAmount =
             finance.convertFromAToBWithOracles(
               collateralOraclePriceFeed,

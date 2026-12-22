@@ -110,7 +110,7 @@ const collateral_name: ByteArray = #"544f4b"
 // ---------------------------------------------------------------------------
 // Loan arithmetic, mirrored from the validator so the expected order value is
 // derived rather than copied:
-//   swappable = collateral - equity - collateral * feePerMille / 1000
+//   swappable = (collateral - equity) - (collateral - equity) * feePerMille / 1000
 //             = 100_000_000 - 0 - 1_000_000
 // ---------------------------------------------------------------------------
 

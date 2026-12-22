@@ -19,7 +19,8 @@ pub type LenderManagerDatum {
   lenderStakeCredential: Option<StakeCredential>,
   //If false, the collateral must not be converted to principal during liquidations
   shouldLiquidationConvertToPrincipal: Bool,
-  //How much the bot gets of the liquidated collateral, expressed in per mille (1/1000)
+  //How much the bot gets of the liquidated collateral left after the borrower equity,
+  //expressed in per mille (1/1000). Must be between 0 and 1000, otherwise bots can't liquidate
   liquidationFeePerMille: Int,
   //If "", no compounding is allowed
   poolId: ByteArray,

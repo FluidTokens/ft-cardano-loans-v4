@@ -443,6 +443,22 @@ pub fn convertFromAToBWithOracles(
   )
 }
 
+//Collateral that the lender receives from a liquidation, expressed in collateral currency.
+//The bot fee is calculated on what is left after the borrower equity, so with a fee
+//between 0 and 1000 per mille it can never exceed the proceeds of the loan.
+pub fn get_liquidation_proceeds(
+  collateralAmount: Int,
+  equity: Int,
+  liquidationFeePerMille: Int,
+) -> Int {
+  expect liquidationFeePerMille >= 0
+  expect liquidationFeePerMille <= 1000
+  let recoverableCollateral = collateralAmount - equity
+  //Equity can be bigger than the collateral when the remaining debt is negative
+  expect recoverableCollateral >= 0
+  recoverableCollateral - recoverableCollateral * liquidationFeePerMille / 1000
+}
+
 //Fee the compounding bot keeps from the liquidity added to a pool.
 //ADA pools always pay at least min_compounding_fee_lovelace, even with 0 per mille.
 //Token pools need no floor: the bot already keeps the min-ADA of each compounded utxo.
@@ -474,4 +490,32 @@ test compounding_fee_token_pool_has_no_floor() {
 
 test compounding_fee_negative_per_mille_fails() fail {
   get_compounding_fee(50_000_000, -1, ada_policy_id) == 0
+}
+
+test liquidation_proceeds_without_equity() {
+  get_liquidation_proceeds(100_000_000, 0, 10) == 99_000_000
+}
+
+test liquidation_proceeds_fee_is_calculated_after_equity() {
+  get_liquidation_proceeds(1_000, 900, 200) == 80
+}
+
+test liquidation_proceeds_max_fee_leaves_zero() {
+  get_liquidation_proceeds(1_000, 900, 1000) == 0
+}
+
+test liquidation_proceeds_equity_equal_to_collateral() {
+  get_liquidation_proceeds(1_000, 1_000, 20) == 0
+}
+
+test liquidation_proceeds_fee_above_1000_fails() fail {
+  get_liquidation_proceeds(1_000, 0, 1001) <= 0
+}
+
+test liquidation_proceeds_negative_fee_fails() fail {
+  get_liquidation_proceeds(1_000, 0, -1) >= 0
+}
+
+test liquidation_proceeds_equity_above_collateral_fails() fail {
+  get_liquidation_proceeds(1_000, 1_001, 20) <= 0
 }
