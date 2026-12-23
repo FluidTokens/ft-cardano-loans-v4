@@ -127,6 +127,20 @@ validator pool_sell_lender_position_action(
               expect and {
                   //Avoids attack where fake loans with loanPolicyId as collateral steal the loan nfts
                   loanDatum.collateral.policyId != loanPolicyId,
+                  //The loan utxo must back exactly one loan
+                  dict.size(
+                    assets.tokens(loanRefInput.output.value, loanPolicyId),
+                  ) == 1,
+                  //Loan utxos can be created by anyone, so the datum must be bounded
+                  loanDatum.repaidInstallments >= 0,
+                  loanDatum.doneRecasts >= 0,
+                  when loanDatum.repaymentMode is {
+                    PerpetualLoan { .. } -> True
+                    _ ->
+                      loanDatum.repaidInstallments < loanDatum.totalInstallments
+                  },
+                  loanDatum.principalAmount > 0,
+                  loanDatum.lendDate <= validTo,
                   //To avoid selling bonds already owned by the pool owner
                   differentLenderBondAddressOrDatumHash,
                   //Lender bond input must have the lender bond
