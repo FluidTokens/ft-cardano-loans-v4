@@ -125,6 +125,8 @@ validator pool_sell_lender_position_action(
                 !(lenderBondInput.output.address == outputWithLenderToken.address && lenderBondInput.output.datum == outputWithLenderToken.datum)
 
               expect and {
+                  //Avoids attack where fake loans with loanPolicyId as collateral steal the loan nfts
+                  loanDatum.collateral.policyId != loanPolicyId,
                   //To avoid selling bonds already owned by the pool owner
                   differentLenderBondAddressOrDatumHash,
                   //Lender bond input must have the lender bond

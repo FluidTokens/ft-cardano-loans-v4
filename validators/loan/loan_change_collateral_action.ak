@@ -59,6 +59,9 @@ validator loan_change_collateral_action(
         expect InlineDatum(inputDatum) = input.output.datum
         expect datum: LoanDatum = inputDatum
 
+        //Avoids attack where fake loans with loanPolicyId as collateral steal the loan nfts
+        expect datum.collateral.policyId != loanPolicyId
+
         when datum.liquidationMode is {
           Liquidation { lTV, lTVDivider, .. } -> {
             expect (Finite(validFrom), Finite(validTo)) =
