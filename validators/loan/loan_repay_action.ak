@@ -19,7 +19,8 @@ use fluidtokens/types/loan.{
   LoanDatum, LoanRepayActionWithdrawRedeemer, LoanRepaymentData,
 } as l
 use fluidtokens/utils.{
-  is_nft_in_output, is_output_to_spend_validator, safe_list_at,
+  is_nft_in_output, is_output_to_spend_validator, quantity_of_policy_id,
+  safe_list_at,
 }
 use smart_tokens/utils.{
   get_inputs_from_smart_credential, get_outputs_to_smart_credential,
@@ -137,6 +138,8 @@ validator loan_repay_action(
             )
           }
         and {
+          //protection against hacked loans with multiple loan NFTs
+          quantity_of_policy_id(input.output.value, loanPolicyId) == 1,
           quantity_of(input.output.value, loanPolicyId, inputAction.loanId) == 1,
           is_nft_in_output(
             borrowerBondPolicyId,
@@ -169,7 +172,7 @@ validator loan_repay_action(
               if isPerpetualLoan {
                 inputAction.isFinalRepayment || datum.installmentPeriod == 0
               } else {
-                datum.repaidInstallments == datum.totalInstallments - 1
+                datum.repaidInstallments >= datum.totalInstallments - 1
               },
               quantity_of(self.mint, loanPolicyId, inputAction.loanId) == -1,
             },
@@ -187,6 +190,11 @@ validator loan_repay_action(
               and {
                 //Reject any partial payment if the loan has no installments
                 datum.installmentPeriod > 0,
+                //The last installment must close the loan
+                or {
+                  isPerpetualLoan,
+                  datum.repaidInstallments < datum.totalInstallments - 1,
+                },
                 validate_eventual_output_to_loan_for_repayment(
                   loanOutput,
                   datum,
@@ -233,12 +241,18 @@ fn validate_repayment_output(
       data: extra_data,
       ownerAsset: lenderBondAsset,
     }
+  let compoundingFee =
+    if repaymentAsset.policyId == ada_policy_id {
+      constants.min_compounding_fee_lovelace
+    } else {
+      0
+    }
   let containsCorrectAmount =
     quantity_of(
       repaymentOutput.value,
       repaymentAsset.policyId,
       repaymentAsset.assetName,
-    ) >= repaymentAmount
+    ) >= repaymentAmount + compoundingFee
   let receiptCondition =
     repaymentReceipts == False || quantity_of(
       repaymentOutput.value,

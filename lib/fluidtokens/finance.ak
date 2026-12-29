@@ -1,4 +1,4 @@
-use aiken/math.{max, pow}
+use aiken/math.{pow}
 use aiken/math/rational.{Rational}
 use cardano/assets.{Value, ada_policy_id, quantity_of}
 use fluidtokens/constants
@@ -444,19 +444,17 @@ pub fn convertFromAToBWithOracles(
 }
 
 //Fee the compounding bot keeps from the liquidity added to a pool.
-//ADA pools always pay at least min_compounding_fee_lovelace, even with 0 per mille.
-//Token pools need no floor: the bot already keeps the min-ADA of each compounded utxo.
+//Now fixed to 1 ADA or 0 (which means min_ada) if principal is not ADA.
 pub fn get_compounding_fee(
-  addedLiquidity: Int,
+  _addedLiquidity: Int,
   compoudingFeePerMille: Int,
   principalPolicyId: ByteArray,
 ) -> Int {
   expect compoudingFeePerMille >= 0
-  let perMilleFee = addedLiquidity * compoudingFeePerMille / 1000
   if principalPolicyId == ada_policy_id {
-    max(perMilleFee, constants.min_compounding_fee_lovelace)
+    constants.min_compounding_fee_lovelace
   } else {
-    perMilleFee
+    0
   }
 }
 
@@ -465,7 +463,7 @@ test compounding_fee_zero_per_mille_ada_pays_floor() {
 }
 
 test compounding_fee_per_mille_above_floor() {
-  get_compounding_fee(500_000_000, 5, ada_policy_id) == 2_500_000
+  get_compounding_fee(500_000_000, 5, ada_policy_id) == 1_000_000
 }
 
 test compounding_fee_token_pool_has_no_floor() {
